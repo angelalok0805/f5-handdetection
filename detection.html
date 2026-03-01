@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Hand Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+
+    <style>
+        body { margin: 0; background: #121212; display: flex; flex-direction: column; align-items: center; color: white; font-family: sans-serif; }
+        .container { position: relative; margin-top: 20px; }
+        #webcam { transform: rotateY(180deg); width: 640px; height: 480px; border-radius: 10px; display: none; }
+        #output_canvas { transform: rotateY(180deg); width: 640px; height: 480px; border-radius: 10px; border: 2px solid #333; }
+        .status { margin-top: 10px; color: #00ffcc; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h2>Real-Time Hand Landmark Detection</h2>
+    <div class="container">
+        <video id="webcam" autoplay playsinline></video>
+        <canvas id="output_canvas"></canvas>
+    </div>
+    <div class="status" id="status">Initializing AI...</div>
+
+    <script>
+        const videoElement = document.getElementById('webcam');
+        const canvasElement = document.getElementById('output_canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        const statusText = document.getElementById('status');
+
+        function onResults(results) {
+            statusText.innerText = results.multiHandLandmarks.length > 0 ? "Hand Detected" : "No Hand Visible";
+            
+            // Clear canvas
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+            if (results.multiHandLandmarks) {
+                for (const landmarks of results.multiHandLandmarks) {
+                    // Draw connections (lines)
+                    drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#00FFCC', lineWidth: 5});
+                    // Draw landmarks (dots)
+                    drawLandmarks(canvasCtx, landmarks, {color: '#FF0077', lineWidth: 2});
+                }
+            }
+            canvasCtx.restore();
+        }
+
+        const hands = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+
+        hands.setOptions({
+            maxNumHands: 2,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+
+        hands.onResults(onResults);
+
+        const camera = new Camera(videoElement, {
+            onFrame: async () => {
+                await hands.send({image: videoElement});
+            },
+            width: 640,
+            height: 480
+        });
+
+        camera.start().then(() => {
+            canvasElement.width = 640;
+            canvasElement.height = 480;
+            statusText.innerText = "Camera Active - Show your hands!";
+        });
+    </script>
+</body>
+</html>
